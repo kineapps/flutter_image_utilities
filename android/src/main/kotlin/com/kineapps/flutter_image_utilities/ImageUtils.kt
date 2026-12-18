@@ -60,35 +60,31 @@ internal fun saveImageFileAsJpeg(
                 imageQuality
             }
 
-    val bmp = BitmapFactory.decodeFile(sourceImagePath) ?: return null
-    val file = saveBitmapToFile(
-            bmp, destinationImageFile, quality, Size(maxWidth, maxHeight), canScaleUp)
+    val sourceSize = decodeImageSize(sourceImagePath) ?: return null
+    val maxSize = Size(maxWidth, maxHeight)
+    val options = BitmapFactory.Options().apply { inSampleSize = getSampleSize(sourceSize, maxSize) }
+    val bmp = BitmapFactory.decodeFile(sourceImagePath, options) ?: return null
+
+    // The decoder rounds the dimensions of a sampled bitmap, so the destination size must be
+    // calculated from the source size, not from the size of the bitmap.
+    val destinationSize = getDestinationSize(sourceSize, maxSize, canScaleUp)
+    Log.d(logTag, "Saving image to ${destinationImageFile.path}, quality=$quality, " +
+            "sourceSize=$sourceSize, sampleSize=${options.inSampleSize}, destinationSize=$destinationSize")
+    val scaledBmp = Bitmap.createScaledBitmap(
+            bmp, destinationSize.width!!, destinationSize.height!!, false)
+    val file = saveBitmapToFile(scaledBmp, destinationImageFile, quality)
     copyExifData(sourceImagePath, file.path)
     return file
 }
 
-private fun saveBitmapToFile(
-        sourceBitmap: Bitmap, destinationFile: File, imageQuality: Int, maxSize: Size, canScaleUp: Boolean): File {
-
-    val sourceSize = Size(sourceBitmap.width, sourceBitmap.height)
-
-    val scaleFactor = getScaleFactor(sourceSize, maxSize)
-
-    if (scaleFactor < 1 || (scaleFactor > 1 && canScaleUp)) {
-        val destinationSize = Size((sourceSize.width!!.toDouble() * scaleFactor).toInt(),
-                (sourceSize.height!!.toDouble() * scaleFactor).toInt())
-        Log.d(logTag, "Saving image to ${destinationFile.path}, " +
-                "quality=$imageQuality, " +
-                "width=${destinationSize.width}, height=${destinationSize.height}")
-        val scaledBmp =
-                Bitmap.createScaledBitmap(
-                        sourceBitmap, destinationSize.width!!.toInt(), destinationSize.height!!.toInt(), false)
-        return saveBitmapToFile(scaledBmp, destinationFile, imageQuality)
+/** Returns the size of the image without decoding its pixels, or null if it is not a valid image. */
+private fun decodeImageSize(imagePath: String): Size? {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(imagePath, options)
+    return if (options.outWidth > 0 && options.outHeight > 0) {
+        Size(options.outWidth, options.outHeight)
     } else {
-        Log.d(logTag, "Saving image to ${destinationFile.path}, " +
-                "quality=$imageQuality, " +
-                "keep original size width=${sourceSize.width}, height=${sourceSize.height}")
-        return saveBitmapToFile(sourceBitmap, destinationFile, imageQuality)
+        null
     }
 }
 
@@ -101,6 +97,27 @@ private fun saveBitmapToFile(bitmap: Bitmap, destinationFile: File, imageQuality
     }
     return destinationFile
 }
+
+/**
+ * Returns the size of [sourceSize] scaled to fit [maxSize], keeping the aspect ratio.
+ *
+ * Returns [sourceSize] if it already fits and [canScaleUp] is false.
+ */
+internal fun getDestinationSize(sourceSize: Size, maxSize: Size, canScaleUp: Boolean): Size {
+    val scaleFactor = getScaleFactor(sourceSize, maxSize)
+    return if (scaleFactor < 1 || (scaleFactor > 1 && canScaleUp)) {
+        Size((sourceSize.width!! * scaleFactor).toInt(), (sourceSize.height!! * scaleFactor).toInt())
+    } else {
+        sourceSize
+    }
+}
+
+/**
+ * Returns the largest power of two [sourceSize] can be divided by without getting smaller than
+ * its size scaled to fit [maxSize]. Returns 1 if the image is not scaled down.
+ */
+internal fun getSampleSize(sourceSize: Size, maxSize: Size): Int =
+        (1 / getScaleFactor(sourceSize, maxSize)).toInt().coerceAtLeast(1).takeHighestOneBit()
 
 internal fun getScaleFactor(sourceSize: Size, targetSize: Size): Double {
     // e.g. source 1920*1080, target 1024*768 => 0.533, 0.711 => 0.533 => 1023 * 576

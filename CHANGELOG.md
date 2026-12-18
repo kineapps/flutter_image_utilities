@@ -1,3 +1,7 @@
+## 2.4.2
+
+- [Android] `saveAsJpeg` uses less memory when scaling down: the source image is downsampled while decoding instead of being decoded at full resolution
+
 ## 2.4.1
 
 - [Android] Fix "Could not find method kotlin()" build failure on AGP 9 when built-in Kotlin is disabled (the Flutter template default) — only configure the kotlin {} DSL when the Kotlin Gradle Plugin is applied, and apply KGP when built-in Kotlin is off
