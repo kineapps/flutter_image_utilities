@@ -2,7 +2,6 @@ group 'com.kineapps.flutter_image_utilities'
 version '1.0-SNAPSHOT'
 
 buildscript {
-    ext.kotlin_version = '2.3.20'
     ext.coroutinesVersion = "1.7.3"
     repositories {
         google()
@@ -11,7 +10,6 @@ buildscript {
 
     dependencies {
         classpath 'com.android.tools.build:gradle:8.7.3'
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
     }
 }
 
@@ -23,18 +21,6 @@ rootProject.allprojects {
 }
 
 apply plugin: 'com.android.library'
-
-// AGP 9+ has built-in Kotlin support, but only when the consumer enables it
-// (android.builtInKotlin=true). Apply the Kotlin Gradle Plugin on older AGP, or
-// whenever built-in Kotlin is off, so the kotlin {} DSL always has a provider.
-def agpMajor = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.tokenize('.')[0] as int
-def builtInKotlin = providers.gradleProperty("android.builtInKotlin")
-        .map { it.toBoolean() }
-        .orElse(agpMajor >= 9)
-        .get()
-if (agpMajor < 9 || !builtInKotlin) {
-    apply plugin: 'kotlin-android'
-}
 
 android {
     // Conditional for compatibility with AGP <4.2.
@@ -61,8 +47,10 @@ android {
     }
 }
 
-// The kotlin {} DSL is only registered when the Kotlin Gradle Plugin is applied;
-// under built-in Kotlin (no KGP) it is absent, so guard the configuration.
+// Flutter applies the app's Kotlin Gradle Plugin to this plugin when built-in
+// Kotlin is off (AGP < 9 or android.builtInKotlin=false). The plugin must not
+// apply KGP itself: Flutter flags any `apply plugin: 'kotlin-android'` line in
+// this file, even inside a branch that never runs.
 plugins.withId("org.jetbrains.kotlin.android") {
     kotlin {
         compilerOptions {
