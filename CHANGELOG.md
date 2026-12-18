@@ -1,3 +1,8 @@
+## 2.4.3
+
+- [Android] Migrated to built-in Kotlin: the plugin no longer applies the Kotlin Gradle Plugin, which clears Flutter's "plugins that apply KGP" warning on AGP 9. Apps on AGP 8 or with `android.builtInKotlin=false` keep building: Flutter applies the app's KGP to the plugin
+- [Example] Updated the Android example to AGP 9.3.1, Gradle 9.5.0 and KGP 2.4.20, which Flutter 3.50 builds without version warnings
+
 ## 2.4.2
 
 - [Android] `saveAsJpeg` uses less memory when scaling down: the source image is downsampled while decoding instead of being decoded at full resolution
