@@ -1,4 +1,4 @@
-## Unreleased
+## 2.4.2
 
 - [Android] `saveAsJpeg` uses less memory when scaling down: the source image is downsampled while decoding instead of being decoded at full resolution
 
